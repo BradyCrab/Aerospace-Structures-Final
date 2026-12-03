@@ -1,0 +1,24 @@
+The three roles
+
+Brady: Pre-processing (mesh, materials, loads)
+
+Import the STL and mesh it, with MATLAB's PDE Toolbox (importGeometry, generateMesh) or Gmsh.
+Output clean arrays: node coordinates and element connectivity.
+Assign material properties and define boundary conditions: which nodes are fixed, and how a pressure becomes nodal forces.
+Science to own: element types (tet vs. hex, linear vs. quadratic) and why mesh quality matters.
+
+Zach: Core solver (the "FE" part)
+
+Shape functions, strain-displacement matrix B, 3D isotropic elasticity matrix D, element stiffness kₑ = ∫BᵀDB dV, assembly into a sparse global K, applying fixed supports, and solving Ku = f.
+Science to own: where kinematics, the constitutive law and equilibrium show up in the math. That's exactly what the verification step checks.
+One catch: in the stress/strain vectors used by B and D, the shear terms are engineering strains (γ = 2ε). Know where that factor of 2 hides, since your class uses tensor shear strain.
+
+Alvaro: Post-processing and verification)
+
+Recover strain and stress from u, compute von Mises stress, and make contour plots. Later, build the GUI.
+Write the checks:
+Reaction forces sum to the applied load (equilibrium).
+A patch test: a simple stretch should give exactly uniform stress.
+Results compared with beam-theory hand calculations.
+A mesh-convergence study.
+Science to own: why FE and hand calculations differ (beam-theory assumptions, mesh, element type, end effects).
