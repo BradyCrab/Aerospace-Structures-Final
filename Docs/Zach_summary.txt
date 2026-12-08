@@ -1,0 +1,122 @@
+## Zach — Core Finite Element Solver
+
+### Responsibilities
+- Implement the core 3D linear elastic finite element solver for quadratic tetrahedral elements (Tet10).
+- Calculate quadratic tetrahedral shape functions and their derivatives.
+- Calculate the Jacobian and transform shape function derivatives into global coordinates.
+- Construct the strain-displacement matrix (B).
+- Construct the 3D isotropic elasticity matrix (D).
+- Calculate element stiffness matrices using numerical Gaussian quadrature.
+- Assemble element stiffness matrices into a global sparse stiffness matrix.
+- Apply fixed boundary conditions using the fixed DOFs supplied by Brady.
+- Solve the global equilibrium equation to obtain nodal displacements.
+- Validate input data and check for invalid element geometry or Jacobians.
+
+### Input from Brady
+The solver receives the preprocessed model structure:
+
+- `model.nodes`: N×3 nodal coordinate matrix.
+- `model.elems`: E×10 Tet10 element connectivity matrix.
+- `model.elemType`: `'tet10'`.
+- `model.mat.E`: Young's modulus (MPa).
+- `model.mat.nu`: Poisson's ratio.
+- `model.bc.fixedDofs`: Global DOF numbers fixed at zero.
+- `model.f`: 3N×1 global nodal force vector (N).
+- `model.units`: `'N-mm-MPa'`.
+
+DOF numbering follows three degrees of freedom per node:
+- x displacement: 3i−2
+- y displacement: 3i−1
+- z displacement: 3i
+
+### Solver Implementation
+
+**1. Tet10 Shape Functions**
+- Implemented the 10 quadratic tetrahedral shape functions using barycentric coordinates.
+- Calculated derivatives with respect to the three natural coordinates.
+- Used the node ordering: four corner nodes followed by six midside nodes.
+
+**2. Jacobian and Coordinate Transformation**
+- Calculated the element Jacobian at each integration point.
+- Used the Jacobian to transform natural-coordinate derivatives into global-coordinate derivatives.
+- Checked the Jacobian determinant for nonpositive or nonfinite values and reports the affected element and integration point.
+
+**3. Strain-Displacement Matrix (B)**
+- Constructed the 6×30 B matrix for each Tet10 element.
+- Uses the strain ordering:
+  `[εxx, εyy, εzz, εxy, εyz, εxz]`.
+- Implements tensor shear strain, consistent with the class convention.
+- Includes the factor of 1/2 in the shear strain terms.
+
+**4. Elasticity Matrix (D)**
+- Implemented the 3D isotropic linear elastic constitutive matrix.
+- Uses Young's modulus and Poisson's ratio from Brady's input model.
+- Calculates the shear modulus using:
+  `G = E / (2(1 + ν))`.
+- Uses 2G for the shear terms in D to remain consistent with tensor shear strain.
+
+**5. Element Stiffness Matrix**
+- Calculates the 30×30 element stiffness matrix using:
+  `ke = ∫ Bᵀ D B dV`.
+- Uses a symmetric 11-point, degree-four tetrahedral Gaussian quadrature rule.
+- Evaluates the B matrix and Jacobian at each integration point and accumulates the stiffness contributions.
+
+**6. Global Stiffness Assembly**
+- Assembles individual element stiffness matrices into the global stiffness matrix.
+- Uses MATLAB sparse matrix functionality to efficiently assemble the system.
+- Accounts for shared nodes between neighboring elements.
+
+**7. Boundary Conditions and Solution**
+- Uses the fixed DOFs supplied by Brady.
+- Separates free and fixed degrees of freedom.
+- Solves the reduced stiffness system:
+  `Kff * uf = ff`.
+- Reconstructs the full displacement vector with zero displacement at fixed DOFs.
+
+### Solver Interface
+
+Main function:
+`results = solveTet10(model)`
+
+Returns:
+- `results.u`: 3N×1 global nodal displacement vector.
+- `results.K`: Global sparse stiffness matrix.
+- `results.f`: Applied global nodal force vector.
+
+### Input Validation and Error Handling
+- Checks that required model fields are present.
+- Validates node coordinates and element connectivity.
+- Checks material properties and unit system.
+- Validates fixed DOFs and applied force vector dimensions.
+- Checks that each Tet10 element contains 10 distinct node indices.
+- Reports invalid or nonpositive Jacobian determinants.
+
+### Engineering Concepts and Decisions
+- Quadratic tetrahedral finite elements (Tet10).
+- 3D linear elasticity.
+- Isotropic Hooke's law.
+- Tensor shear strain convention.
+- Isoparametric element formulation.
+- Gaussian quadrature for numerical integration.
+- Sparse global stiffness matrix assembly.
+- Reduced-system solution of the global equilibrium equations.
+
+### Explicitly Outside Zach's Responsibilities
+- STL import and geometry processing.
+- Mesh generation and quality assessment.
+- Material assignment and boundary condition identification.
+- Pressure-to-nodal-force conversion.
+- Stress and strain recovery after solving.
+- von Mises stress calculations.
+- Contour plots and GUI.
+- Reaction force verification, patch testing, beam-theory comparisons, and mesh-convergence studies.
+
+### Implementation Decisions
+- MATLAB R2026b.
+- Base MATLAB only; no additional toolboxes required.
+- One main MATLAB file with local helper functions.
+- Tet10 elements exclusively.
+- N–mm–MPa unit system.
+- Tensor shear strain convention.
+- Symmetric 11-point degree-four tetrahedral quadrature.
+- Solver accepts Brady's agreed model structure and returns displacement results for Alvaro's postprocessing.
