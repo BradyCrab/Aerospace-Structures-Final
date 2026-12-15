@@ -9,14 +9,22 @@ c = model.elems(:, 1:4);
 res = {};
 
 % 1. Load total matches pressure x area, in the right direction
-ax = model.load.axis;
-sgn = strcmp(model.load.side, 'max') * 2 - 1;
 F = [sum(model.f(1:3:end)), sum(model.f(2:3:end)), sum(model.f(3:3:end))];
-expected = zeros(1, 3);
-expected(ax) = -sgn * model.load.pressure * model.load.area;
-err = norm(F - expected) / max(abs(expected(ax)), eps);
-res(end+1, :) = {'Total load = -p x A (loaded direction), ~0 otherwise', err < 1e-9, ...
-    sprintf('sum f = [%.4g %.4g %.4g], expected [%.4g %.4g %.4g]', F, expected)};
+ax = model.load.axis;
+if isfield(model.load, 'expectedForce')
+    expected = model.load.expectedForce;            % -p * sum(A_i * n_i) over loaded faces
+else
+    sgn = strcmp(model.load.side, 'max') * 2 - 1;
+    expected = zeros(1, 3);
+    expected(ax) = -sgn * model.load.pressure * model.load.area;
+end
+err = norm(F - expected) / max(norm(expected), eps);
+msg = sprintf('sum f = [%.4g %.4g %.4g], expected [%.4g %.4g %.4g]', F, expected);
+if isfield(model.load, 'projArea')
+    msg = sprintf('%s\n         loaded area %.6g (projected %.6g), %d faces, select = %s', msg, ...
+        model.load.area, model.load.projArea, size(model.load.faces, 1), model.load.select);
+end
+res(end+1, :) = {'Total load = -p x sum(A n) over loaded faces', err < 1e-9 && norm(expected) > 0, msg};
 
 % 2. Element volumes positive
 v1 = model.nodes(c(:, 2), :) - model.nodes(c(:, 1), :);
