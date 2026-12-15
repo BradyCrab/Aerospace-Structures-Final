@@ -61,6 +61,7 @@ function results = solveTet10(model)
     results.u = displacement;
     results.K = globalStiffness;
     results.f = force;
+    results.R = globalStiffness * displacement - force;   % support reactions
 end
 
 function validateModel(model)
@@ -211,8 +212,11 @@ function elementStiffness = tet10ElementStiffness(coordinates, elasticity, point
         % For row-wise gradients, grad_x(N) = grad_nat(N) / J.
         globalDerivatives = naturalDerivatives / jacobian;
         strainDisplacement = tet10BMatrix(globalDerivatives);
+        % Tensor shear: sigma:eps = ... + 2*(sxy*exy + syz*eyz + sxz*exz),
+        % so the shear rows carry a weight of 2 in the virtual work.
+        energyWeight = diag([1 1 1 2 2 2]);
         elementStiffness = elementStiffness + ...
-            (strainDisplacement.' * elasticity * strainDisplacement) * ...
+            (strainDisplacement.' * energyWeight * elasticity * strainDisplacement) * ...
             (weights(pointIndex) * determinant);
     end
 end

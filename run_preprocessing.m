@@ -10,7 +10,7 @@ stlFile = fullfile(root, 'Geometry', 'Simple_Beam.STL');   % or Modified_Beam.ST
 mat  = struct('E', 200e3, 'nu', 0.3);   % TEAM DECISION: material (placeholder: steel, MPa)
 opts = struct( ...
     'Hmax',      100, ...               % element size in mm (vary for mesh convergence)
-    'order',     'linear', ...          % TEAM DECISION with Zach: 'linear' (tet4) or 'quadratic' (tet10)
+    'quadratic',     'linear', ...          % TEAM DECISION with Zach: 'linear' (tet4) or 'quadratic' (tet10)
     'units',     'N-mm-MPa', ...        % TEAM DECISION: 'N-mm-MPa' or 'N-m-Pa' (then E in Pa, pressure 68e6)
     'pressure',  68, ...                % 68 MPa on the top face
     'fixedAxis', 1, 'fixedSide', 'min', ...   % wall at x = 0
