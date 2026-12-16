@@ -1,0 +1,85 @@
+The three roles
+
+Brady: Pre-processing (mesh, materials, loads)
+
+Import the STL and mesh it, with MATLAB's PDE Toolbox (importGeometry, generateMesh) or Gmsh.
+Output clean arrays: node coordinates and element connectivity.
+Assign material properties and define boundary conditions: which nodes are fixed, and how a pressure becomes nodal forces.
+Science to own: element types (tet vs. hex, linear vs. quadratic) and why mesh quality matters.
+
+Zach: Core solver (the "FE" part)
+
+Shape functions, strain-displacement matrix B, 3D isotropic elasticity matrix D, element stiffness kₑ = ∫BᵀDB dV, assembly into a sparse global K, applying fixed supports, and solving Ku = f.
+Science to own: where kinematics, the constitutive law and equilibrium show up in the math. That's exactly what the verification step checks.
+One catch: in the stress/strain vectors used by B and D, the shear terms are engineering strains (γ = 2ε). Know where that factor of 2 hides, since your class uses tensor shear strain.
+
+Alvaro: Post-processing and verification)
+
+Recover strain and stress from u, compute von Mises stress, and make contour plots. Later, build the GUI.
+Write the checks:
+Reaction forces sum to the applied load (equilibrium).
+A patch test: a simple stretch should give exactly uniform stress.
+Results compared with beam-theory hand calculations.
+A mesh-convergence study.
+Science to own: why FE and hand calculations differ (beam-theory assumptions, mesh, element type, end effects).
+
+## Pre-processing decisions (Brady), 2026-12-15
+
+### Geometry and mesh
+- **Mesher: MATLAB PDE Toolbox (`importGeometry`, `generateMesh`).** Writing our own
+  STL mesher is a separate problem from FE. Everything after the mesh is our own code.
+- **Element: tet10 (quadratic tetrahedron).** tet4 is badly over-stiff in bending, and a
+  cantilever is a bending problem. Zach's solver is also written for tet10.
+- **Units: N, mm, MPa.** The STL is already in mm, so no conversion is needed and
+  stresses come out in MPa. Checked: mesh volume = 1.5e9 mm³ = 10000 × 1000 × 150.
+- **Mesh size: Hmax = 100 mm.** Convergence study at Hmax = 200, 150, 100, 70:
+  tip deflection changed 0.03% from 100 to 70, and solve time is 22 s vs 77 s.
+  Hmax = 50 was not run (~600k DOFs, risk of running out of memory, little to gain).
+
+### Material
+- **Steel, E = 200 GPa, ν = 0.3, isotropic linear elastic (team decision).**
+
+### Boundary conditions
+- **Wall: every node on the x = 0 face fixed in x, y and z.** This models a rigid wall.
+  It is slightly stiffer than beam theory's cantilever because it also blocks Poisson
+  contraction and warping at the root (likely part of the 0.3% gap to Timoshenko).
+- **Reactions recovered as R = K u − f** to check equilibrium.
+
+### Loads
+- **68 MPa pressure acting normal to the top surface (team decision).**
+- **Consistent nodal loads for tet10:** 0 on corner nodes, F/3 on each mid-side node of
+  each loaded triangle (from integrating the quadratic shape functions).
+- **Loaded face, simple beam: `'plane'` mode** (faces on y = 1000 with normal +y).
+- **Loaded face, modified beam: new `'surface'` mode.** The top is tapered, so there is
+  no flat face at y = 1000 and the plane mode found nothing. Surface mode grows from the
+  highest face across neighbouring faces within 60° of +y.
+  - Picking faces by "normal points up" alone would have loaded the lower half of each
+    hole. Growing from the top face avoids this because the holes are not connected to it.
+  - The 60° cutoff loads part of the rounded tip corner and leaves the vertical end face unloaded.
+  - Checked: loaded nodes x = 0 to 9973 mm, none on holes; vertical load = p × projected
+    area = 1.0172e8 N; x-load = 7.56e6 N toward the wall, from the slope.
+
+### Verification approach
+- **Test every stage against exact answers, not just beam theory.** Unit tests on a box mesh
+  (17 checks), integration tests (7 checks), and equilibrium and load-placement checks on the
+  real meshes.
+- **Exact strain-energy tests found a solver bug:** shear energy was half its true value
+  (simple shear FE/exact = 0.500). Fixed with W = diag(1,1,1,2,2,2) for tensor shear strain.
+  The beam deflection test alone missed it, because shear is only ~1% of the tip deflection.
+- **Compare stress with beam theory at mid-span (x = 5000 mm, ±5100 MPa), not at the wall.**
+  Stress at a fully fixed edge is singular and does not converge.
+
+### Repo and workflow
+- **Flattened the repo layout** (`src/preprocessing`, `src/solver`, `tests/`) so all scripts
+  find each other.
+- **Generated `.mat` files are not committed** (large; rebuilt by running the scripts).
+- **Rerun `tests/test_solver.m` after any solver change.**
+
+###
+- **68 MPa gives ~5.1 m deflection on a 10 m beam** and ~20,000 MPa bending stress at the wall,
+  far outside linear/small-deflection theory and any real material. We kept it because it is
+  the specified load and still verifies the linear code. The report should state this.
+- **Modified beam mesh volume is 0.2% above the STL volume.** Probably MATLAB smoothing the
+  faceted top on import (not confirmed).
+- **Hole stresses need their own mesh study** (likely local refinement); tip deflection
+  converges far sooner than stress.

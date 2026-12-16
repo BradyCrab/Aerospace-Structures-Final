@@ -1,0 +1,32 @@
+# Coding Agent Usage Log — Alvaro (Post-Processing, Verification & GUI)
+
+## Role Overview
+Responsible for post-processing nodal displacements from the 3D `Tet10` linear elastic solver (`solveTet10.m`), implementing the formal verification and validation test suite, analyzing stress concentrations in the wing spar (`Modified_Beam.STL`), and developing the interactive MATLAB GUI (`FESolverGUI.m`).
+
+## Iterative Development & Prompts Summary
+
+### 1. Stress, Strain, and Reaction Recovery (`postprocess.m`)
+- **Objective:** Recover element strains, stresses, von Mises equivalent stress, nodal-averaged contour fields, and support reaction forces from the global displacement vector `u`.
+- **Key Prompts & Decisions:**
+  - *Prompt intent:* "Write a MATLAB function `postprocess(model, results)` compatible with `buildModel` and `solveTet10` using `Tet10` quadratic shape function derivatives evaluated at the element centroid ($L_1=L_2=L_3=L_4=0.25$)."
+  - *Engineering verification:* Verified consistency with the solver's tensor shear strain convention ($\varepsilon_{xy} = \frac{1}{2}\gamma_{xy}$), ensuring physical shear stresses ($\tau_{xy}, \tau_{yz}, \tau_{xz}$) are passed directly into the von Mises formula without redundant factors of 2. Computed global support reactions via $\mathbf{R} = \mathbf{K}\mathbf{u} - \mathbf{f}$.
+
+### 2. 3D Contour Visualization (`plotResults.m`)
+- **Objective:** Generate 3D surface contour plots of the deformed geometry overlaid against the undeformed wireframe.
+- **Key Prompts & Decisions:**
+  - *Prompt intent:* "Create `plotResults(model, results, post, scaleFactor)` using `trisurf` on `model.surface` with automatic deformation scaling and subplots for von Mises stress, normal bending stress $\sigma_{xx}$, vertical displacement $u_y$, and undeformed vs. deformed mesh comparison."
+
+### 3. Verification & Validation Suite (`verifyPostprocessing.m`)
+- **Objective:** Demonstrate compliance with the fundamental finite element principles (kinematics, constitutive law, equilibrium) and validate against analytical beam theory.
+- **Key Prompts & Decisions:**
+  - *Prompt intent:* "Build a verification script that runs: (1) a 3D `Tet10` patch test with perturbed interior nodes under uniform uniaxial tension ($\sigma_{xx} = 100\text{ MPa}$), (2) a global equilibrium check ($\sum \mathbf{R} + \sum \mathbf{f} = \mathbf{0}$), (3) comparison against Euler-Bernoulli and Timoshenko cantilever beam formulas, and (4) a 4-level mesh convergence study with plots."
+
+### 4. Wing Spar Stress Concentration Analysis (`analyzeWingSpar.m`)
+- **Objective:** Import `Modified_Beam.STL` without requiring external MATLAB toolboxes, apply identical cantilever boundary conditions and pressure loading, and evaluate stress concentrations around the web lightning holes.
+- **Key Prompts & Decisions:**
+  - *Prompt intent:* "Implement a pure-MATLAB solid-angle winding number voxelizer (`stlread`) to generate a `Tet10` mesh inside `Modified_Beam.STL`, solve with `solveTet10`, and compute peak von Mises stresses and effective stress concentration factors ($K_t$) around the interior holes."
+
+### 5. Interactive Graphic User Interface (`FESolverGUI.m`)
+- **Objective:** Wrap the entire pre-processing, solving, and post-processing pipeline into an interactive application while preserving identical numerical outputs.
+- **Key Prompts & Decisions:**
+  - *Prompt intent:* "Build a programmatic `uifigure` MATLAB GUI allowing users to select geometry (`Simple Beam`, `Wing Spar`, or custom `.STL`), edit $E$, $\nu$, pressure $P$, and mesh density, switch contour fields instantaneously, and inspect live equilibrium and analytical comparison metrics."
